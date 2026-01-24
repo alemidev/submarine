@@ -1,36 +1,41 @@
 use crate::{Client, Parameter, SubsonicError};
 
+#[derive(Debug, Default)]
+pub struct StreamOptions<T: Into<String>> {
+    id: T,
+    max_bit_rate: Option<i32>,             // 0 for no limit
+    format: Option<T>,                     // file ending, raw for disable
+    time_offset: Option<i64>,              // video only
+    size: Option<T>,                       // video only in "widthxheight" format
+    estimate_content_length: Option<bool>, // restrict length
+    converted: Option<bool>,               // video only
+}
+
 impl Client {
     /// reference: http://www.subsonic.org/pages/api.jsp#stream
     pub fn stream_url(
         &self,
-        id: impl Into<String>,
-        max_bit_rate: Option<i32>,             // 0 for no limit
-        format: Option<impl Into<String>>,     // file ending, raw for disable
-        time_offset: Option<i64>,              // video only
-        size: Option<impl Into<String>>,       // video only in "widthxheight" format
-        estimate_content_length: Option<bool>, // restrict length
-        converted: Option<bool>,               // video only
+        opts: StreamOptions<impl Into<String>>,
     ) -> Result<url::Url, url::ParseError> {
         let mut paras = Parameter::new();
         self.auth.add_parameter(&mut paras);
-        paras.push("id", id);
-        if let Some(bit_rate) = max_bit_rate {
+        paras.push("id", opts.id);
+        if let Some(bit_rate) = opts.max_bit_rate {
             paras.push("maxBitRate", bit_rate.to_string());
         }
-        if let Some(format) = format {
+        if let Some(format) = opts.format {
             paras.push("format", format);
         }
-        if let Some(offset) = time_offset {
+        if let Some(offset) = opts.time_offset {
             paras.push("timeOffset", offset.to_string());
         }
-        if let Some(size) = size {
+        if let Some(size) = opts.size {
             paras.push("size", size);
         }
-        if let Some(content_length) = estimate_content_length {
+        if let Some(content_length) = opts.estimate_content_length {
             paras.push("estimateContentLength", content_length.to_string());
         }
-        if let Some(converted) = converted {
+        if let Some(converted) = opts.converted {
             paras.push("converted", converted.to_string());
         }
 
@@ -40,27 +45,14 @@ impl Client {
     /// reference: http://www.subsonic.org/pages/api.jsp#stream
     pub async fn stream(
         &self,
-        id: impl Into<String>,
-        max_bit_rate: Option<i32>,             // 0 for no limit
-        format: Option<impl Into<String>>,     // file ending, raw for disable
-        time_offset: Option<i64>,              // video only
-        size: Option<impl Into<String>>,       // video only in "widthxheight" format
-        estimate_content_length: Option<bool>, // restrict length
-        converted: Option<bool>,               // video only
+        opts: StreamOptions<impl Into<String>>,
+        timeout: Option<std::time::Duration>,
     ) -> Result<Vec<u8>, SubsonicError> {
         match reqwest::ClientBuilder::new()
-            .timeout(std::time::Duration::from_secs(30))
+            .timeout(timeout.unwrap_or(std::time::Duration::from_secs(30)))
             .build()
             .expect("could not build reqwest client with timeout")
-            .get(self.stream_url(
-                id,
-                max_bit_rate,
-                format,
-                time_offset,
-                size,
-                estimate_content_length,
-                converted,
-            )?)
+            .get(self.stream_url(opts)?)
             .send()
             .await
         {
@@ -69,9 +61,9 @@ impl Client {
                 Ok(result) => {
                     let bytes = result.bytes().await?.to_vec();
                     Ok(bytes)
-                },
+                }
                 Err(e) => Err(SubsonicError::Connection(e)),
-            }
+            },
         }
     }
 }
@@ -87,7 +79,10 @@ mod tests {
             .hashed("change_me_password");
         let client = Client::new("https://target.com", auth);
         let url = client
-            .stream_url("testId", None, None::<&str>, None, None::<&str>, None, None)
+            .stream_url(super::StreamOptions {
+                id: "testId",
+                ..Default::default()
+            })
             .unwrap();
 
         assert_eq!("https://target.com/rest/stream?u=peter&v=v0.16.1&c=submarine-lib&t=d4a5b2db9781fba37ec95f0312ade67a&s=&f=json&id=testId", &url.to_string());
