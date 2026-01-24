@@ -2,13 +2,13 @@ use crate::{Client, Parameter, SubsonicError};
 
 #[derive(Debug, Default)]
 pub struct StreamOptions<T: Into<String>> {
-    id: T,
-    max_bit_rate: Option<i32>,             // 0 for no limit
-    format: Option<T>,                     // file ending, raw for disable
-    time_offset: Option<i64>,              // video only
-    size: Option<T>,                       // video only in "widthxheight" format
-    estimate_content_length: Option<bool>, // restrict length
-    converted: Option<bool>,               // video only
+    pub id: T,
+    pub max_bit_rate: Option<i32>,             // 0 for no limit
+    pub format: Option<T>,                     // file ending, raw for disable
+    pub time_offset: Option<i64>,              // video only
+    pub size: Option<T>,                       // video only in "widthxheight" format
+    pub estimate_content_length: Option<bool>, // restrict length
+    pub converted: Option<bool>,               // video only
 }
 
 impl Client {
